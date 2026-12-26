@@ -1,5 +1,13 @@
+@font-face {
+  font-family: Vazirmatn;
+  src: url("Vazirmatn.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
-  font: 100%/1.65 Tahoma, "Segoe UI", sans-serif;
+  font: 100%/1.65 Vazirmatn, Tahoma, "Segoe UI", sans-serif;
   color: #173231;
   background: #edf4f1;
   --accent: #145d53;
@@ -35,9 +43,13 @@ h3 { font-size: 1rem; }
   padding: clamp(1rem, 3vw, 1.6rem);
 }
 .entry h2, .overview h2 { margin-bottom: 1rem; }
-form label { display: block; font-weight: bold; margin-bottom: .35rem; }
-input, textarea, button, .button { font: inherit; }
-input, textarea {
+.profiles { margin-bottom: 1rem; }
+.profile-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
+.profile-picker { flex: 0 1 17rem; min-width: 0; }
+#profile-form { max-width: 28rem; margin-top: 1rem; }
+form label, .profile-picker label { display: block; font-weight: bold; margin-bottom: .35rem; }
+input, textarea, select, button, .button { font: inherit; }
+input, textarea, select {
   width: 100%;
   min-width: 0;
   min-height: 2.85rem;
@@ -116,7 +128,7 @@ footer p { font-size: .88rem; margin-top: .25rem; }
   body { background: white; color: black; font-size: 10pt; }
   main { max-width: none; padding: 0; }
   .masthead { margin-bottom: 1rem; }
-  .masthead p, .masthead a, .entry, #trend, #trend-empty, #status, footer, button, .row-actions { display: none !important; }
+  .masthead p, .masthead a, .profiles, .entry, #trend, #trend-empty, #status, footer, button, .row-actions { display: none !important; }
   .workspace { display: block; }
   .panel { padding: 0; border: 0; }
   .print-only { display: block; }

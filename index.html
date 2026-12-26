@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="description" content="دفتر فارسی ثبت فشار خون و آماده‌سازی سوابق برای ویزیت">
   <title>دفتر فشار خون</title>
-  <link rel="stylesheet" href="style.css">
-  <script defer src="app.js"></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script defer src="app.js?v=2"></script>
 </head>
 <body>
   <main>
@@ -20,6 +20,28 @@
       <a class="button secondary" href="#history">سوابق و گزارش</a>
     </header>
 
+    <section class="panel profiles" aria-labelledby="profile-label">
+      <div class="profile-bar">
+        <div class="profile-picker">
+          <label for="profile-select" id="profile-label">پروفایل فعال</label>
+          <select id="profile-select"></select>
+        </div>
+        <div class="actions">
+          <button type="button" class="secondary" id="add-profile" aria-controls="profile-form" aria-expanded="false">پروفایل جدید</button>
+          <button type="button" class="secondary" id="rename-profile" aria-controls="profile-form" aria-expanded="false">تغییر نام</button>
+        </div>
+      </div>
+      <form id="profile-form" hidden>
+        <label id="profile-name-label" for="profile-name">نام پروفایل</label>
+        <input id="profile-name" type="text" maxlength="60" required autocomplete="off" dir="auto" placeholder="مثلاً مادربزرگ">
+        <div class="actions">
+          <button type="submit" id="save-profile">ذخیره پروفایل</button>
+          <button type="button" class="secondary" id="cancel-profile">انصراف</button>
+        </div>
+      </form>
+    </section>
+
+    <p class="print-only">پروفایل <bdi id="print-profile"></bdi></p>
     <div class="workspace">
       <section class="panel entry" aria-labelledby="entry-title">
         <h2 id="entry-title">ثبت اندازه‌گیری</h2>
@@ -83,8 +105,8 @@
 
     <footer>
       <div>
-        <h2>پشتیبان سوابق</h2>
-        <p id="storage-note">این دفتر برای یک نفر است. سوابق در همین مرورگر و دستگاه می‌مانند. با پاک شدن داده‌های مرورگر، سوابق پاک می‌شوند. برای نگهداری یا انتقال، فایل پشتیبان بگیرید.</p>
+        <h2>پشتیبان پروفایل فعال</h2>
+        <p id="storage-note">سوابق هر پروفایل در همین مرورگر و دستگاه می‌مانند. پشتیبان را برای هر پروفایل جداگانه بگیرید و آن را در پروفایل مربوط به همان فرد بازیابی کنید.</p>
       </div>
       <div class="actions" aria-describedby="storage-note">
         <button type="button" class="secondary" id="export" disabled>دریافت پشتیبان</button>

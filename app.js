@@ -1,6 +1,8 @@
 "use strict";
 
 const storageKey = "daftar-feshar/readings/v1";
+const selectionKey = "daftar-feshar/active-profile";
+const originalProfileId = "original";
 const element = (id) => document.getElementById(id);
 const form = element("reading-form");
 const timeInput = element("measured-at");
@@ -9,12 +11,19 @@ const lowerInput = element("lower");
 const noteInput = element("note");
 const fileInput = element("backup-file");
 const chart = element("chart");
+const profileSelect = element("profile-select");
+const profileForm = element("profile-form");
+const profileName = element("profile-name");
 const numbers = new Intl.NumberFormat("fa-IR");
 // Keep the clock time recorded on the original device, even after transfer.
 const dates = new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeZone: "UTC" });
 const times = new Intl.DateTimeFormat("fa-IR", { timeStyle: "short", timeZone: "UTC" });
 let readings = [];
 let editingId = null;
+let profiles = [];
+let activeProfileId = originalProfileId;
+let renamingProfileId = null;
+let backupTargetId = null;
 
 function localMinute() {
   const now = new Date();
@@ -52,18 +61,85 @@ function validateBackup(data) {
 
 function readStorage() {
   const raw = localStorage.getItem(storageKey);
-  return raw === null ? [] : validateBackup(JSON.parse(raw));
+  const data = raw === null ? { version: 1, readings: [] } : JSON.parse(raw);
+  if (data?.version === 1) {
+    return [{ id: originalProfileId, name: "دفتر اصلی", readings: validateBackup(data) }];
+  }
+  if (data?.version !== 2 || !Array.isArray(data.profiles) || !data.profiles.length) {
+    throw new Error("invalid profiles");
+  }
+  const ids = new Set();
+  return data.profiles.map((profile) => {
+    if (!profile || typeof profile.id !== "string" || ids.has(profile.id) ||
+        typeof profile.name !== "string" || !profile.name.trim() || profile.name.length > 60) {
+      throw new Error("invalid profile");
+    }
+    ids.add(profile.id);
+    return { id: profile.id, name: profile.name, readings: validateBackup({ version: 1, readings: profile.readings }) };
+  });
 }
 
-async function updateStorage(change) {
+async function updateProfiles(change) {
   const update = () => {
     const next = change(readStorage());
-    localStorage.setItem(storageKey, JSON.stringify({ version: 1, readings: next }));
-    readings = next;
-    render();
+    localStorage.setItem(storageKey, JSON.stringify({ version: 2, profiles: next }));
+    applyProfiles(next);
   };
   if (navigator.locks) await navigator.locks.request(storageKey, update);
   else update();
+}
+
+function updateStorage(profileId, change) {
+  return updateProfiles((current) => {
+    if (!current.some(({ id }) => id === profileId)) throw new Error("missing profile");
+    return current.map((profile) => profile.id === profileId
+      ? { ...profile, readings: change(profile.readings) }
+      : profile);
+  });
+}
+
+function applyProfiles(next) {
+  profiles = next;
+  const active = profiles.find(({ id }) => id === activeProfileId) ?? profiles[0];
+  if (active && active.id !== activeProfileId) {
+    activeProfileId = active.id;
+    resetForm();
+    closeProfileForm();
+  }
+  readings = active?.readings ?? [];
+  profileSelect.replaceChildren(...profiles.map(({ id, name }) => new Option(name, id)));
+  profileSelect.value = activeProfileId;
+  element("print-profile").textContent = active?.name ?? "";
+  render();
+}
+
+function selectProfile(id) {
+  activeProfileId = id;
+  resetForm();
+  closeProfileForm();
+  applyProfiles(profiles);
+  try {
+    localStorage.setItem(selectionKey, id);
+  } catch {
+    // The selection still works for the open tab.
+  }
+}
+
+function openProfileForm(profile) {
+  renamingProfileId = profile?.id ?? null;
+  profileName.value = profile?.name ?? "";
+  element("profile-name-label").textContent = profile ? "نام جدید پروفایل" : "نام پروفایل";
+  element("add-profile").setAttribute("aria-expanded", String(!profile));
+  element("rename-profile").setAttribute("aria-expanded", String(Boolean(profile)));
+  profileForm.hidden = false;
+  profileName.focus();
+}
+
+function closeProfileForm() {
+  profileForm.hidden = true;
+  renamingProfileId = null;
+  element("add-profile").setAttribute("aria-expanded", "false");
+  element("rename-profile").setAttribute("aria-expanded", "false");
 }
 
 function announce(message, error = false) {
@@ -169,7 +245,7 @@ function drawChart() {
   const step = Math.ceil((maximum - minimum) / 100) * 20;
   const y = (value) => bottom - ((value - minimum) / (maximum - minimum)) * (bottom - top);
   const x = (index) => left + (duration ? (timestamps[index] - first) / duration : index / (recent.length - 1)) * (right - left);
-  context.font = "12px Tahoma, sans-serif";
+  context.font = "12px Vazirmatn, Tahoma, sans-serif";
   context.textAlign = "right";
   context.textBaseline = "middle";
   for (let value = minimum; value <= maximum; value += step) {
@@ -223,6 +299,53 @@ function render() {
   drawChart();
 }
 
+profileSelect.addEventListener("change", () => {
+  selectProfile(profileSelect.value);
+  announce("");
+});
+element("add-profile").addEventListener("click", () => openProfileForm());
+element("rename-profile").addEventListener("click", () => {
+  const active = profiles.find(({ id }) => id === activeProfileId);
+  if (active) openProfileForm(active);
+});
+element("cancel-profile").addEventListener("click", () => {
+  const trigger = renamingProfileId ? "rename-profile" : "add-profile";
+  closeProfileForm();
+  element(trigger).focus();
+});
+profileForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const name = profileName.value.trim().normalize("NFC");
+  if (!name) {
+    announce("برای پروفایل یک نام وارد کنید.", true);
+    profileName.focus();
+    return;
+  }
+  const existingId = renamingProfileId;
+  const button = element("save-profile");
+  button.disabled = true;
+  let duplicate = false;
+  try {
+    const id = existingId || crypto.randomUUID();
+    await updateProfiles((current) => {
+      duplicate = current.some((profile) => profile.id !== existingId && profile.name.normalize("NFC") === name);
+      if (duplicate) throw new Error("duplicate name");
+      if (!existingId) return [...current, { id, name, readings: [] }];
+      if (!current.some((profile) => profile.id === existingId)) throw new Error("missing profile");
+      return current.map((profile) => profile.id === existingId ? { ...profile, name } : profile);
+    });
+    if (!existingId) selectProfile(id);
+    closeProfileForm();
+    profileSelect.focus();
+    announce(existingId ? "نام پروفایل تغییر کرد." : "پروفایل ساخته شد.");
+  } catch {
+    announce(duplicate ? "پروفایلی با این نام وجود دارد." : "ذخیره پروفایل ممکن نشد.", true);
+    profileName.focus();
+  } finally {
+    button.disabled = false;
+  }
+});
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const upper = pressureNumber(upperInput.value);
@@ -234,6 +357,7 @@ form.addEventListener("submit", async (event) => {
     return;
   }
   const existingId = editingId;
+  const profileId = activeProfileId;
   const reading = {
     id: existingId || crypto.randomUUID(),
     measuredAt: timeInput.value,
@@ -244,12 +368,12 @@ form.addEventListener("submit", async (event) => {
   const saveButton = element("save-reading");
   saveButton.disabled = true;
   try {
-    await updateStorage((current) => {
+    await updateStorage(profileId, (current) => {
       if (!existingId) return [...current, reading];
       if (!current.some(({ id }) => id === existingId)) throw new Error("missing reading");
       return current.map((item) => item.id === existingId ? reading : item);
     });
-    resetForm();
+    if (profileId === activeProfileId) resetForm();
     announce("اندازه‌گیری ذخیره شد.");
   } catch {
     announce("ذخیره ممکن نشد. دسترسی مرورگر به ذخیره‌سازی محلی و وجود این ثبت در سوابق را بررسی کنید.", true);
@@ -262,6 +386,7 @@ element("reading-rows").addEventListener("click", async (event) => {
   const button = event.target.closest("button[data-action]");
   if (!button) return;
   const reading = readings.find(({ id }) => id === button.dataset.id);
+  const profileId = activeProfileId;
   if (!reading) return;
   if (button.dataset.action === "edit") {
     editReading(reading);
@@ -269,8 +394,8 @@ element("reading-rows").addEventListener("click", async (event) => {
   }
   if (!window.confirm("اندازه‌گیری " + dateText(reading.measuredAt) + " حذف شود؟")) return;
   try {
-    await updateStorage((current) => current.filter(({ id }) => id !== reading.id));
-    if (editingId === reading.id) resetForm();
+    await updateStorage(profileId, (current) => current.filter(({ id }) => id !== reading.id));
+    if (profileId === activeProfileId && editingId === reading.id) resetForm();
     announce("اندازه‌گیری حذف شد.");
     (element("reading-rows").querySelector("button") || timeInput).focus();
   } catch {
@@ -284,29 +409,42 @@ element("cancel-edit").addEventListener("click", () => {
 });
 element("print").addEventListener("click", () => window.print());
 element("export").addEventListener("click", () => {
-  const file = new Blob([JSON.stringify({ version: 1, readings }, null, 2)], { type: "application/json" });
+  const profile = profiles.find(({ id }) => id === activeProfileId);
+  const file = new Blob([JSON.stringify({ version: 1, profileName: profile?.name, readings }, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
-  link.download = "daftar-feshar-backup-" + localMinute().slice(0, 10) + ".json";
+  const fileName = profile?.name.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-") || "backup";
+  link.download = "daftar-feshar-" + fileName + "-" + localMinute().slice(0, 10) + ".json";
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 });
-element("import").addEventListener("click", () => fileInput.click());
+element("import").addEventListener("click", () => {
+  backupTargetId = activeProfileId;
+  fileInput.click();
+});
 fileInput.addEventListener("change", async () => {
   const file = fileInput.files[0];
+  const profileId = backupTargetId ?? activeProfileId;
+  backupTargetId = null;
   fileInput.value = "";
   if (!file) return;
   let backup;
+  let backupName;
   try {
-    backup = validateBackup(JSON.parse(await file.text()));
+    const data = JSON.parse(await file.text());
+    backup = validateBackup(data);
+    backupName = typeof data.profileName === "string" ? data.profileName.slice(0, 60) : "";
   } catch {
     announce("این فایل، پشتیبان معتبر دفتر فشار خون نیست. سوابق تغییری نکرد.", true);
     return;
   }
+  const targetName = profiles.find(({ id }) => id === profileId)?.name;
+  if (backupName && targetName && backupName !== targetName &&
+      !window.confirm("پشتیبان «" + backupName + "» در پروفایل «" + targetName + "» بازیابی شود؟")) return;
   try {
     let restored = 0;
-    await updateStorage((current) => {
+    await updateStorage(profileId, (current) => {
       const currentIds = new Set(current.map(({ id }) => id));
       const additional = backup.filter(({ id }) => !currentIds.has(id));
       restored = additional.length;
@@ -321,16 +459,21 @@ fileInput.addEventListener("change", async () => {
 
 function load() {
   try {
-    readings = readStorage();
+    applyProfiles(readStorage());
   } catch {
     announce("خواندن سوابق ممکن نشد. دسترسی مرورگر به داده‌های این صفحه را بررسی کنید.", true);
   }
-  render();
 }
 
 window.addEventListener("storage", (event) => {
   if (event.key === storageKey || event.key === null) load();
 });
 window.addEventListener("resize", drawChart);
+document.fonts.ready.then(drawChart);
 resetForm();
+try {
+  activeProfileId = localStorage.getItem(selectionKey) || originalProfileId;
+} catch {
+  // Loading the readings below reports browser storage errors.
+}
 load();
