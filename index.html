@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="دفتر فارسی ثبت فشار خون و آماده‌سازی سوابق برای ویزیت">
+  <title>دفتر فشار خون</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <div>
+        <h1>دفتر فشار خون</h1>
+        <p>اندازه‌گیری‌های خانه را ثبت کنید و در ویزیت به پزشک نشان دهید.</p>
+      </div>
+      <a class="button secondary" href="#history">سوابق و گزارش</a>
+    </header>
+
+    <div class="workspace">
+      <section class="panel entry" aria-labelledby="entry-title">
+        <h2 id="entry-title">ثبت اندازه‌گیری</h2>
+        <form id="reading-form">
+          <label for="measured-at">تاریخ و ساعت اندازه‌گیری</label>
+          <input required type="datetime-local" id="measured-at" dir="ltr">
+          <div class="fields">
+            <div>
+              <label for="upper">فشار بالا</label>
+              <input required id="upper" inputmode="numeric" dir="ltr" maxlength="3" placeholder="۱۲۰">
+            </div>
+            <div>
+              <label for="lower">فشار پایین</label>
+              <input required id="lower" inputmode="numeric" dir="ltr" maxlength="3" placeholder="۸۰">
+            </div>
+          </div>
+          <p class="hint">واحد هر دو عدد، میلی‌متر جیوه است.</p>
+          <label for="note">یادداشت <span class="optional">(اختیاری)</span></label>
+          <textarea id="note" rows="3" maxlength="1000" placeholder="مثلاً قبل از اندازه‌گیری استرس داشت."></textarea>
+          <div class="actions">
+            <button type="submit" id="save-reading">ذخیره اندازه‌گیری</button>
+            <button type="button" class="secondary" id="cancel-edit" hidden>انصراف</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel overview" aria-labelledby="overview-title">
+        <h2 id="overview-title">خلاصهٔ اندازه‌گیری‌ها</h2>
+        <dl class="stats">
+          <div><dt>آخرین فشار</dt><dd id="latest" dir="ltr">—</dd></div>
+          <div><dt>میانگین ثبت‌ها</dt><dd id="average" dir="ltr">—</dd></div>
+          <div><dt>تعداد ثبت‌ها</dt><dd id="count">۰</dd></div>
+        </dl>
+        <div id="trend" hidden>
+          <h3 id="chart-title">روند فشار خون</h3>
+          <p id="chart-range" class="hint"></p>
+          <canvas id="chart" role="img" aria-labelledby="chart-title chart-range" aria-describedby="chart-description"></canvas>
+          <p id="chart-description" class="legend"><span>فشار بالا</span><span>فشار پایین</span></p>
+        </div>
+        <p id="trend-empty" class="empty">با ثبت دو اندازه‌گیری، نمودار در اینجا نمایش داده می‌شود.</p>
+      </section>
+    </div>
+
+    <p id="status" role="status" aria-atomic="true"></p>
+
+    <section class="panel history" id="history" aria-labelledby="history-title">
+      <div class="section-header">
+        <div>
+          <h2 id="history-title">سوابق برای ویزیت</h2>
+          <p class="hint">به ترتیب زمان، از جدیدترین اندازه‌گیری</p>
+        </div>
+        <button type="button" class="secondary" id="print" disabled>چاپ / ذخیره PDF</button>
+      </div>
+      <p class="print-only">فشار بالا و پایین بر حسب میلی‌متر جیوه</p>
+      <p id="history-empty" class="empty">هنوز اندازه‌گیری ثبت نشده است.</p>
+      <table id="readings" hidden>
+        <thead><tr><th scope="col">زمان اندازه‌گیری</th><th scope="col">فشار بالا / پایین</th><th scope="col">یادداشت</th><th class="row-actions" scope="col">عملیات</th></tr></thead>
+        <tbody id="reading-rows"></tbody>
+      </table>
+    </section>
+
+    <footer>
+      <div>
+        <h2>پشتیبان سوابق</h2>
+        <p id="storage-note">این دفتر برای یک نفر است. سوابق در همین مرورگر و دستگاه می‌مانند. با پاک شدن داده‌های مرورگر، سوابق پاک می‌شوند. برای نگهداری یا انتقال، فایل پشتیبان بگیرید.</p>
+      </div>
+      <div class="actions" aria-describedby="storage-note">
+        <button type="button" class="secondary" id="export" disabled>دریافت پشتیبان</button>
+        <button type="button" class="secondary" id="import">بازیابی پشتیبان</button>
+        <input type="file" id="backup-file" accept=".json,application/json" hidden>
+      </div>
+    </footer>
+  </main>
+</body>
+</html>
